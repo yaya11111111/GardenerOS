@@ -1,6 +1,6 @@
-
 const SYSCALL_WRITE: usize = 64;
 const SYSCALL_EXIT: usize = 93;
+const SYSCALL_YIELD: usize = 124;
 
 mod fs;
 mod process;
@@ -27,6 +27,10 @@ pub fn syscall(
             sys_exit(args[0] as i32)
         }
 
+        SYSCALL_YIELD => {
+            sys_yield()
+        }
+
         _ => {
             panic!(
                 "Unsupported syscall_id: {}",
@@ -35,4 +39,3 @@ pub fn syscall(
         }
     }
 }
-

@@ -50,8 +50,6 @@ __alltraps:
     call trap_handler
 
 __restore:
-    # Restore TrapContext address
-    mv sp, a0
 
     # Restore sstatus and sepc
     ld t0, 32*8(sp)

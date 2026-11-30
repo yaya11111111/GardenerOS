@@ -1,6 +1,7 @@
-
 #![no_std]
 #![no_main]
+
+use core::arch::global_asm;
 
 #[macro_use]
 mod console;
@@ -9,9 +10,9 @@ mod lang_items;
 mod sbi;
 mod syscall;
 mod trap;
-mod batch;
-
-use core::arch::global_asm;
+mod loader;
+mod config;
+mod task;
 
 global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("link_app.S"));
@@ -35,15 +36,16 @@ pub extern "C" fn rust_main() -> ! {
 
     clear_bss();
 
-    println!("[Kernel] Hello, world!");
+    println!("[kernel] Hello, world!");
 
     // Initialize Trap handling
     trap::init();
 
-    // Initialize batch application manager
-    batch::init();
+    // Load all applications
+    loader::load_apps();
 
-    // Run the first application
-    batch::run_next_app();
+    // Run the first task
+    task::run_first_task();
+
+    panic!("Unreachable in rust_main!");
 }
-

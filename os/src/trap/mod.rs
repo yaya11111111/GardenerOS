@@ -1,4 +1,3 @@
-
 mod context;
 
 use core::arch::global_asm;
@@ -17,7 +16,7 @@ use riscv::register::{
 };
 
 use crate::syscall::syscall;
-use crate::batch::run_next_app;
+use crate::task::exit_current_and_run_next;
 
 pub use context::TrapContext;
 
@@ -44,8 +43,8 @@ pub extern "C" fn trap_handler(
 
     match scause.cause() {
 
-        // System call
         Trap::Exception(Exception::UserEnvCall) => {
+
             cx.sepc += 4;
 
             cx.x[10] = syscall(
@@ -58,25 +57,15 @@ pub extern "C" fn trap_handler(
             ) as usize;
         }
 
-        // Store fault
         Trap::Exception(Exception::StoreFault) |
-        Trap::Exception(Exception::StorePageFault) => {
-
-            println!(
-                "[kernel] PageFault in application, core dumped."
-            );
-
-            run_next_app();
-        }
-
-        // Illegal instruction
+        Trap::Exception(Exception::StorePageFault) |
         Trap::Exception(Exception::IllegalInstruction) => {
 
             println!(
-                "[kernel] IllegalInstruction in application, core dumped."
+                "[kernel] Application fault, exit current task."
             );
 
-            run_next_app();
+            exit_current_and_run_next();
         }
 
         _ => {
@@ -90,4 +79,3 @@ pub extern "C" fn trap_handler(
 
     cx
 }
-
