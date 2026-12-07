@@ -13,6 +13,7 @@ mod trap;
 mod loader;
 mod config;
 mod task;
+mod timer;
 
 global_asm!(include_str!("entry.asm"));
 global_asm!(include_str!("link_app.S"));
@@ -38,13 +39,10 @@ pub extern "C" fn rust_main() -> ! {
 
     println!("[kernel] Hello, world!");
 
-    // Initialize Trap handling
     trap::init();
-
-    // Load all applications
     loader::load_apps();
-
-    // Run the first task
+    trap::enable_timer_interrupt();
+    timer::set_next_trigger();
     task::run_first_task();
 
     panic!("Unreachable in rust_main!");

@@ -9,9 +9,9 @@ original = linker.read_text(encoding="utf-8")
 
 apps = sorted(p.stem for p in Path("src/bin").glob("*.rs"))
 
-if len(apps) != 3:
+if len(apps) != 4:
     raise RuntimeError(
-        f"Expected exactly 3 applications, found {len(apps)}: {apps}"
+        f"Expected exactly 4 applications, found {len(apps)}: {apps}"
     )
 
 if "0x80400000" not in original:

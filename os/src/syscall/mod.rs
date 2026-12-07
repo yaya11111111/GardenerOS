@@ -1,6 +1,7 @@
 const SYSCALL_WRITE: usize = 64;
 const SYSCALL_EXIT: usize = 93;
 const SYSCALL_YIELD: usize = 124;
+const SYSCALL_GET_TIME: usize = 169;
 
 mod fs;
 mod process;
@@ -26,6 +27,10 @@ pub fn syscall(
         SYSCALL_EXIT => {
             sys_exit(args[0] as i32)
         }
+
+	SYSCALL_GET_TIME => {
+    	    sys_get_time()
+	}
 
         SYSCALL_YIELD => {
             sys_yield()
