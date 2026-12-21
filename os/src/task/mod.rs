@@ -73,3 +73,57 @@ pub fn suspend_current_and_run_next() {
 
     schedule(task_cx_ptr);
 }
+
+pub fn exit_current_and_run_next(
+    exit_code: i32
+) -> ! {
+    let task =
+        take_current_task().unwrap();
+
+    assert!(
+        !Arc::ptr_eq(&task, &INITPROC),
+        "initproc exited: {}",
+        exit_code
+    );
+
+    let mut inner =
+        task.inner_exclusive_access();
+
+    inner.task_status = TaskStatus::Zombie;
+
+    inner.exit_code = exit_code;
+
+    {
+        let mut initproc_inner =
+            INITPROC.inner_exclusive_access();
+
+        for child in inner.children.iter() {
+            child
+                .inner_exclusive_access()
+                .parent = Some(
+                    Arc::downgrade(&INITPROC)
+                );
+
+            initproc_inner.children.push(
+                child.clone()
+            );
+        }
+    }
+
+    inner.children.clear();
+
+    inner.memory_set.recycle_data_pages();
+
+    drop(inner);
+
+    drop(task);
+
+    let mut unused =
+        TaskContext::zero_init();
+
+    schedule(&mut unused as *mut _);
+
+    unreachable!(
+        "A zombie process must not be scheduled again"
+    );
+}
