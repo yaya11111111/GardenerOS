@@ -55,3 +55,21 @@ lazy_static! {
 pub fn add_initproc() {
     add_task(INITPROC.clone());
 }
+
+pub fn suspend_current_and_run_next() {
+    let task = take_current_task().unwrap();
+
+    let mut task_inner =
+        task.inner_exclusive_access();
+
+    let task_cx_ptr =
+        &mut task_inner.task_cx as *mut TaskContext;
+
+    task_inner.task_status = TaskStatus::Ready;
+
+    drop(task_inner);
+
+    add_task(task);
+
+    schedule(task_cx_ptr);
+}
