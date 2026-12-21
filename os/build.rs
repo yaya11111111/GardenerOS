@@ -1,48 +1,92 @@
-use std::io::{Result, Write};
 use std::fs::{File, read_dir};
-
-fn main() {
-    println!("cargo:rerun-if-changed=../user/src/");
-    println!("cargo:rerun-if-changed={}", TARGET_PATH);
-    insert_app_data().unwrap();
-}
+use std::io::{Result, Write};
 
 static TARGET_PATH: &str =
     "../user/target/riscv64gc-unknown-none-elf/release/";
 
+fn main() {
+    println!("cargo:rerun-if-changed=../user/src/bin");
+
+    insert_app_data().unwrap();
+}
+
 fn insert_app_data() -> Result<()> {
-    let mut f = File::create("src/link_app.S")?;
+    let mut apps = Vec::new();
 
-    let mut apps: Vec<_> = read_dir("../user/src/bin")?
-        .into_iter()
-        .map(|dir_entry| {
-            let mut name_with_ext =
-                dir_entry.unwrap().file_name().into_string().unwrap();
+    for entry in read_dir("../user/src/bin")? {
+        let entry = entry?;
+        let path = entry.path();
 
-            name_with_ext.drain(
-                name_with_ext.find('.').unwrap()..name_with_ext.len()
-            );
+        if !entry.file_type()?.is_file()
+            || path.extension()
+                .and_then(|ext| ext.to_str()) != Some("rs")
+        {
+            continue;
+        }
 
-            name_with_ext
-        })
-        .collect();
+        let name = path
+            .file_stem()
+            .unwrap()
+            .to_str()
+            .unwrap();
+
+        assert!(
+            name.chars().all(|c| {
+                c.is_ascii_alphanumeric()
+                    || c == '_'
+                    || c == '-'
+            })
+        );
+
+        apps.push(name.to_string());
+    }
 
     apps.sort();
 
+    assert!(!apps.is_empty());
+
+    let mut f = File::create("src/link_app.S")?;
+
     writeln!(f, r#"
-    .align 3
     .section .data
+    .align 3
     .global _num_app
 _num_app:
     .quad {}"#, apps.len())?;
 
     for i in 0..apps.len() {
-        writeln!(f, r#"    .quad app_{}_start"#, i)?;
+        writeln!(
+            f,
+            "    .quad app_{}_start",
+            i
+        )?;
     }
 
-    writeln!(f, r#"    .quad app_{}_end"#, apps.len() - 1)?;
+    writeln!(
+        f,
+        "    .quad app_{}_end",
+        apps.len() - 1
+    )?;
+
+    writeln!(f, r#"
+    .global _app_names
+_app_names:"#)?;
+
+    for app in apps.iter() {
+        writeln!(
+            f,
+            r#"    .string "{}""#,
+            app
+        )?;
+    }
 
     for (idx, app) in apps.iter().enumerate() {
+        println!(
+            "cargo:rerun-if-changed={}{}",
+            TARGET_PATH,
+            app
+        );
+
         println!("app_{}: {}", idx, app);
 
         writeln!(f, r#"
@@ -53,7 +97,10 @@ _num_app:
 app_{0}_start:
     .incbin "{2}{1}"
 app_{0}_end:"#,
-        idx, app, TARGET_PATH)?;
+            idx,
+            app,
+            TARGET_PATH
+        )?;
     }
 
     Ok(())
